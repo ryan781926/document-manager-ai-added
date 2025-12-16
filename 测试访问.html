@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>服务连接测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-box {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .loading {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        button {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h1>文件管理系统 - 连接测试</h1>
+    
+    <div class="test-box">
+        <h2>前端服务测试 (端口 3000)</h2>
+        <div id="frontend-status" class="status loading">正在测试...</div>
+        <button onclick="testFrontend()">重新测试</button>
+    </div>
+    
+    <div class="test-box">
+        <h2>后端服务测试 (端口 5000)</h2>
+        <div id="backend-status" class="status loading">正在测试...</div>
+        <button onclick="testBackend()">重新测试</button>
+    </div>
+    
+    <div class="test-box">
+        <h2>访问说明</h2>
+        <p><strong>正确的访问地址：</strong></p>
+        <ul>
+            <li>✅ <a href="http://localhost:3000" target="_blank">http://localhost:3000</a></li>
+            <li>✅ <a href="http://127.0.0.1:3000" target="_blank">http://127.0.0.1:3000</a></li>
+        </ul>
+        <p><strong>错误的访问方式：</strong></p>
+        <ul>
+            <li>❌ https://localhost:3000 (不要使用 https)</li>
+            <li>❌ localhost:3000 (缺少 http://)</li>
+        </ul>
+    </div>
+
+    <script>
+        async function testFrontend() {
+            const statusDiv = document.getElementById('frontend-status');
+            statusDiv.className = 'status loading';
+            statusDiv.textContent = '正在测试...';
+            
+            try {
+                const response = await fetch('http://localhost:3000', { 
+                    method: 'GET',
+                    mode: 'no-cors' // 避免CORS问题
+                });
+                statusDiv.className = 'status success';
+                statusDiv.textContent = '✅ 前端服务运行正常！可以访问 http://localhost:3000';
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '❌ 无法连接到前端服务。错误: ' + error.message;
+            }
+        }
+
+        async function testBackend() {
+            const statusDiv = document.getElementById('backend-status');
+            statusDiv.className = 'status loading';
+            statusDiv.textContent = '正在测试...';
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/files/stats');
+                const data = await response.json();
+                if (data.success) {
+                    statusDiv.className = 'status success';
+                    statusDiv.textContent = '✅ 后端服务运行正常！API 响应正常';
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = '⚠️ 后端服务响应异常: ' + data.message;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '❌ 无法连接到后端服务。错误: ' + error.message;
+            }
+        }
+
+        // 页面加载时自动测试
+        window.onload = function() {
+            testFrontend();
+            testBackend();
+        };
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF预览</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #525252;
+            font-family: Arial, sans-serif;
+        }
+        #toolbar {
+            background: #2c3e50;
+            color: white;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #toolbar button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #toolbar button:hover {
+            background: #2980b9;
+        }
+        #toolbar span {
+            margin: 0 10px;
+        }
+        #pdf-container {
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+        }
+        #pdf-viewer {
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+        }
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            padding: 50px;
+            background: white;
+            margin: 20px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="toolbar">
+        <button onclick="previousPage()">上一页</button>
+        <span>第 <span id="page-num">1</span> 页 / 共 <span id="page-count">-</span> 页</span>
+        <button onclick="nextPage()">下一页</button>
+        <button onclick="zoomOut()">缩小</button>
+        <span>缩放: <span id="zoom-level">100</span>%</span>
+        <button onclick="zoomIn()">放大</button>
+        <button onclick="downloadPdf()">下载</button>
+    </div>
+    <div id="pdf-container">
+        <div id="pdf-viewer"></div>
+    </div>
+
+    <script>
+        let pdfDoc = null;
+        let pageNum = 1;
+        let pageRendering = false;
+        let pageNumPending = null;
+        let scale = 1.0;
+        const scaleDelta = 0.2;
+
+        // 获取URL参数
+        const urlParams = new URLSearchParams(window.location.search);
+        const fileUrl = urlParams.get('file');
+
+        if (!fileUrl) {
+            document.getElementById('pdf-container').innerHTML = 
+                '<div class="error">未指定PDF文件</div>';
+        } else {
+            // 设置PDF.js worker
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+            // 加载PDF
+            pdfjsLib.getDocument(fileUrl).promise.then(function(pdf) {
+                pdfDoc = pdf;
+                document.getElementById('page-count').textContent = pdf.numPages;
+                renderPage(pageNum);
+            }).catch(function(error) {
+                document.getElementById('pdf-container').innerHTML = 
+                    '<div class="error">加载PDF失败: ' + error.message + '</div>';
+            });
+        }
+
+        function renderPage(num) {
+            pageRendering = true;
+            pdfDoc.getPage(num).then(function(page) {
+                const viewport = page.getViewport({scale: scale});
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                const renderContext = {
+                    canvasContext: ctx,
+                    viewport: viewport
+                };
+                const renderTask = page.render(renderContext);
+
+                renderTask.promise.then(function() {
+                    pageRendering = false;
+                    if (pageNumPending !== null) {
+                        renderPage(pageNumPending);
+                        pageNumPending = null;
+                    }
+                    const viewer = document.getElementById('pdf-viewer');
+                    viewer.innerHTML = '';
+                    viewer.appendChild(canvas);
+                });
+            });
+
+            document.getElementById('page-num').textContent = num;
+        }
+
+        function queueRenderPage(num) {
+            if (pageRendering) {
+                pageNumPending = num;
+            } else {
+                renderPage(num);
+            }
+        }
+
+        function previousPage() {
+            if (pageNum <= 1) return;
+            pageNum--;
+            queueRenderPage(pageNum);
+        }
+
+        function nextPage() {
+            if (pageNum >= pdfDoc.numPages) return;
+            pageNum++;
+            queueRenderPage(pageNum);
+        }
+
+        function zoomIn() {
+            scale += scaleDelta;
+            queueRenderPage(pageNum);
+            document.getElementById('zoom-level').textContent = Math.round(scale * 100);
+        }
+
+        function zoomOut() {
+            if (scale <= scaleDelta) return;
+            scale -= scaleDelta;
+            queueRenderPage(pageNum);
+            document.getElementById('zoom-level').textContent = Math.round(scale * 100);
+        }
+
+        function downloadPdf() {
+            if (fileUrl) {
+                window.location.href = fileUrl;
+            }
+        }
+    </script>
+</body>
+</html>
+
