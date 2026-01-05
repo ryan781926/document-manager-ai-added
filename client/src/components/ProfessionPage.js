@@ -179,7 +179,7 @@ const ProfessionPage = () => {
         const previewType = file.previewType;
         
         if (previewType === 'pdf') {
-          // PDF预览：在新窗口中使用PDF.js
+          // PDF预览：在新窗口中使用PDF.js，通过文件ID访问
           const fileUrl = `http://localhost:5000${file.url}`;
           window.open(`/pdf-viewer.html?file=${encodeURIComponent(fileUrl)}`, '_blank');
         } else if (previewType === 'html') {

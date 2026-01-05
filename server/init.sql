@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS files (
   file_size BIGINT NOT NULL COMMENT '文件大小（字节）',
   uploader VARCHAR(50) NOT NULL COMMENT '上传人',
   file_path VARCHAR(500) NOT NULL COMMENT '文件路径',
+  file_content LONGTEXT COMMENT '文件内容（用于全文搜索）',
   upload_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

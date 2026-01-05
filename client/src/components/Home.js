@@ -7,10 +7,18 @@ const Home = () => {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // AI问答相关状态
+  const [aiQuestion, setAiQuestion] = useState('');
+  const [aiAnswer, setAiAnswer] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSources, setAiSources] = useState([]);
+  const [aiConfigured, setAiConfigured] = useState(false);
 
   useEffect(() => {
     loadStats();
     loadFiles();
+    checkAIConfig();
     
     // 监听搜索事件
     const handleSearch = () => {
@@ -74,6 +82,56 @@ const Home = () => {
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleString('zh-CN');
+  };
+
+  // 检查AI配置
+  const checkAIConfig = async () => {
+    try {
+      const response = await axios.get('/api/ai/config');
+      if (response.data.success && response.data.configured) {
+        setAiConfigured(true);
+      }
+    } catch (error) {
+      console.error('检查AI配置失败:', error);
+      setAiConfigured(false);
+    }
+  };
+
+  // 处理AI问答
+  const handleAIAsk = async (e) => {
+    e.preventDefault();
+    
+    if (!aiQuestion.trim() || aiLoading) {
+      return;
+    }
+
+    setAiLoading(true);
+    setAiAnswer('');
+    setAiSources([]);
+
+    try {
+      const response = await axios.post('/api/ai/ask', {
+        question: aiQuestion
+      }, {
+        timeout: 200000 // 200秒超时
+      });
+
+      if (response.data.success) {
+        setAiAnswer(response.data.answer);
+        setAiSources(response.data.sources || []);
+      } else {
+        setAiAnswer('错误：' + (response.data.message || '未知错误'));
+      }
+    } catch (error) {
+      console.error('AI问答失败:', error);
+      if (error.code === 'ECONNABORTED') {
+        setAiAnswer('错误：AI服务响应超时，请稍后重试。如果问题持续，请检查AI服务是否正常运行。');
+      } else {
+        setAiAnswer('错误：' + (error.response?.data?.message || error.message || 'AI服务错误'));
+      }
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   if (loading) {
@@ -149,6 +207,70 @@ const Home = () => {
           <p>暂无文件，请前往各专业页面上传文件</p>
         </div>
       )}
+
+      {/* AI智能问答 */}
+      <div className="ai-search-container">
+        <h2>AI智能问答</h2>
+        {!aiConfigured && (
+          <div className="ai-warning">
+            <p>⚠️ AI功能未配置，请在服务器端的 .env 文件中设置：</p>
+            <code>AI_API_BASE_URL=http://localhost:11434</code><br/>
+            <code>AI_MODEL=qwen2.5:7b</code>
+          </div>
+        )}
+        <form onSubmit={handleAIAsk} className="ai-search-form">
+          <div className="ai-input-group">
+            <input
+              type="text"
+              value={aiQuestion}
+              onChange={(e) => setAiQuestion(e.target.value)}
+              placeholder="输入问题，AI将基于已上传的文件内容回答..."
+              className="ai-input"
+              disabled={!aiConfigured || aiLoading}
+            />
+            <button
+              type="submit"
+              disabled={!aiConfigured || aiLoading || !aiQuestion.trim()}
+              className="ai-submit-button"
+            >
+              {aiLoading ? '思考中...' : '提问'}
+            </button>
+          </div>
+        </form>
+
+        {aiAnswer && (
+          <div className="ai-answer-container">
+            <div className="ai-answer">
+              <h3>回答：</h3>
+              <div className="ai-answer-text">{aiAnswer}</div>
+            </div>
+            {aiSources.length > 0 && (
+              <div className="ai-sources">
+                <h4>参考文档：</h4>
+                <ul>
+                  {aiSources.map((source, index) => (
+                    <li key={index}>
+                      <div className="source-item">
+                        <div className="source-header">
+                          <span className="source-number">文档{source.docNumber || (index + 1)}：</span>
+                          <span className="source-name">{source.filename}</span>
+                          <span className="source-profession">({source.profession})</span>
+                        </div>
+                        {source.content && (
+                          <details className="source-content">
+                            <summary>查看引用段落</summary>
+                            <div className="source-text">{source.content}</div>
+                          </details>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

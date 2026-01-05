@@ -343,8 +343,8 @@ router.get('/preview/:id', async (req, res) => {
     
     // 根据文件类型返回不同的预览方式
     if (ext === '.pdf') {
-      // PDF文件：返回文件URL，前端使用PDF.js预览
-      const fileUrl = `/uploads/${file.filename}`;
+      // PDF文件：返回文件ID，前端使用PDF.js通过ID访问
+      const fileUrl = `/api/files/file/${file.id}`;
       res.json({
         success: true,
         data: {
@@ -421,6 +421,34 @@ router.get('/preview/:id', async (req, res) => {
       success: false,
       message: '服务器错误'
     });
+  }
+});
+
+// 直接通过文件ID访问文件（用于PDF预览等）
+router.get('/file/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [files] = await db.query('SELECT * FROM files WHERE id = ?', [id]);
+    
+    if (files.length === 0) {
+      return res.status(404).json({ success: false, message: '文件不存在' });
+    }
+    
+    const file = files[0];
+    
+    if (!fs.existsSync(file.file_path)) {
+      return res.status(404).json({ success: false, message: '文件不存在' });
+    }
+
+    const originalFilename = file.original_filename || 'file';
+    const mimeType = mime.lookup(file.file_path) || 'application/octet-stream';
+
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(originalFilename)}"`);
+    res.sendFile(path.resolve(file.file_path));
+  } catch (error) {
+    console.error('直接访问文件错误:', error);
+    res.status(500).json({ success: false, message: '服务器错误' });
   }
 });
 
